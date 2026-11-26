@@ -24,8 +24,8 @@ spec:
   strategy:
     type: RollingUpdate
     rollingUpdate:
-      maxUnavailable: 0   # never drop below 2 ready pods during a rollout
-      maxSurge: 1         # create at most 1 extra pod at a time
+      maxUnavailable: 0 # never drop below 2 ready pods during a rollout
+      maxSurge: 1 # create at most 1 extra pod at a time
 
   template:
     metadata:
@@ -49,7 +49,7 @@ spec:
       containers:
         - name: autopilot-cd
           # Replace YOUR_DOCKERHUB_USERNAME (CI will overwrite this line with the commit SHA tag)
-          image: YOUR_DOCKERHUB_USERNAME/autopilot-cd:latest
+          image: tanmayee1012/autopilot-cd:latest
           imagePullPolicy: IfNotPresent
 
           ports:

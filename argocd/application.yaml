@@ -17,9 +17,9 @@ spec:
   # Where the desired state lives (Git)
   source:
     # Replace with your GitHub repository URL
-    repoURL: https://github.com/YOUR_GITHUB_USERNAME/autopilot-cd.git
-    targetRevision: main   # branch to track
-    path: k8s              # folder with the Kubernetes manifests
+    repoURL: https://github.com/tanmayeechanda/Autopilot-CD.git
+    targetRevision: main # branch to track
+    path: k8s # folder with the Kubernetes manifests
 
   # Where to deploy it (the same cluster ArgoCD runs in)
   destination:
@@ -28,10 +28,10 @@ spec:
 
   syncPolicy:
     automated:
-      prune: true      # delete cluster resources that were removed from Git
-      selfHeal: true   # revert manual changes made directly in the cluster (drift)
+      prune: true # delete cluster resources that were removed from Git
+      selfHeal: true # revert manual changes made directly in the cluster (drift)
     syncOptions:
-      - CreateNamespace=true   # create the autopilot-cd namespace if it does not exist
+      - CreateNamespace=true # create the autopilot-cd namespace if it does not exist
     retry:
       limit: 5
       backoff:
