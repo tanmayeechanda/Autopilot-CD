@@ -1,0 +1,12 @@
+# Grafana dashboard provisioning: loads every JSON dashboard found in the folder
+# below. docker-compose mounts monitoring/grafana-dashboard.json into that folder.
+apiVersion: 1
+
+providers:
+  - name: "autopilot-cd"
+    folder: "Autopilot CD"
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30     # re-read the JSON file every 30s
+    options:
+      path: /var/lib/grafana/dashboards

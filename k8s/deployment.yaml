@@ -1,0 +1,99 @@
+# =============================================================================
+# Deployment: runs and maintains 2 replicas (pods) of the app.
+#
+# The image tag below is updated automatically by the GitHub Actions workflow
+# (update-manifest job) after each successful build. ArgoCD sees that commit
+# and rolls the new version out to the cluster: that is the GitOps loop.
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: autopilot-cd
+  namespace: autopilot-cd
+  labels:
+    app: autopilot-cd
+spec:
+  replicas: 2
+
+  # Which pods this Deployment manages (must match the template labels below)
+  selector:
+    matchLabels:
+      app: autopilot-cd
+
+  # Rolling update: replace pods one at a time with zero downtime
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0   # never drop below 2 ready pods during a rollout
+      maxSurge: 1         # create at most 1 extra pod at a time
+
+  template:
+    metadata:
+      labels:
+        app: autopilot-cd
+      annotations:
+        # Lets an in-cluster Prometheus (configured for annotation-based discovery) find the pods
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "3000"
+        prometheus.io/path: "/metrics"
+    spec:
+      # Pod-level security: refuse to run as root (the image already uses the "node" user)
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+
+      # Time allowed for graceful shutdown after SIGTERM (index.js handles it)
+      terminationGracePeriodSeconds: 30
+
+      containers:
+        - name: autopilot-cd
+          # Replace YOUR_DOCKERHUB_USERNAME (CI will overwrite this line with the commit SHA tag)
+          image: YOUR_DOCKERHUB_USERNAME/autopilot-cd:latest
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - name: http
+              containerPort: 3000
+
+          env:
+            - name: PORT
+              value: "3000"
+            - name: NODE_ENV
+              value: "production"
+
+          # Resource requests (used for scheduling) and limits (hard cap)
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+
+          # Liveness probe: if this fails repeatedly, K8s restarts the container
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          # Readiness probe: until this passes, the pod receives no traffic from the Service
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          # Container hardening
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

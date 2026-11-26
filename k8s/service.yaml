@@ -1,0 +1,24 @@
+# =============================================================================
+# Service: a stable internal IP + DNS name in front of the app pods.
+#
+# ClusterIP = reachable only inside the cluster. External traffic comes in
+# through the Ingress (ingress.yaml), which forwards to this Service.
+# DNS name inside the cluster: autopilot-cd.autopilot-cd.svc.cluster.local
+# =============================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: autopilot-cd
+  namespace: autopilot-cd
+  labels:
+    app: autopilot-cd
+spec:
+  type: ClusterIP
+  # Send traffic to any ready pod with this label (load-balanced across replicas)
+  selector:
+    app: autopilot-cd
+  ports:
+    - name: http
+      port: 3000         # port the Service listens on
+      targetPort: http   # named container port in deployment.yaml (3000)
+      protocol: TCP

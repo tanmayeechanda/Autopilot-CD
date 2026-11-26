@@ -1,0 +1,31 @@
+# =============================================================================
+# Ingress: exposes the app outside the cluster via the NGINX ingress controller.
+#
+# On Minikube:
+#   minikube addons enable ingress
+#   Add "<minikube ip>  autopilot-cd.local" to your hosts file
+#   (on Windows/macOS with the docker driver, run `minikube tunnel` and use 127.0.0.1)
+#   Then open http://autopilot-cd.local
+# =============================================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: autopilot-cd
+  namespace: autopilot-cd
+  labels:
+    app: autopilot-cd
+spec:
+  # Which ingress controller handles this resource
+  ingressClassName: nginx
+  rules:
+    - host: autopilot-cd.local
+      http:
+        paths:
+          # Route every path to the autopilot-cd Service on port 3000
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: autopilot-cd
+                port:
+                  number: 3000

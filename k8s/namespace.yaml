@@ -1,0 +1,7 @@
+# Dedicated namespace keeps the app's resources isolated from everything else in the cluster.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: autopilot-cd
+  labels:
+    app.kubernetes.io/part-of: autopilot-cd

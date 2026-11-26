@@ -1,0 +1,32 @@
+# =============================================================================
+# Prometheus configuration
+#
+# Tells Prometheus what to scrape and how often. Used by docker-compose.
+# =============================================================================
+
+global:
+  scrape_interval: 15s     # how often to scrape targets
+  evaluation_interval: 15s # how often to evaluate alerting/recording rules
+
+scrape_configs:
+  # Prometheus scraping its own metrics (useful sanity check)
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # The Node.js app. "app" is the docker-compose service name, resolved by Docker DNS.
+  - job_name: "autopilot-cd"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["app:3000"]
+        labels:
+          environment: "local"
+
+  # --- Kubernetes variant (for reference) ---
+  # When Prometheus runs inside the cluster (e.g. kube-prometheus-stack), point it at the
+  # ClusterIP service instead:
+  #
+  # - job_name: "autopilot-cd-k8s"
+  #   metrics_path: /metrics
+  #   static_configs:
+  #     - targets: ["autopilot-cd.autopilot-cd.svc.cluster.local:3000"]

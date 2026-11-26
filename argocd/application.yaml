@@ -1,0 +1,40 @@
+# =============================================================================
+# ArgoCD Application: tells ArgoCD to keep the cluster in sync with the k8s/
+# folder of this Git repository (GitOps).
+#
+# Apply once with:  kubectl apply -f argocd/application.yaml
+# After that, every commit that changes k8s/ is deployed automatically.
+# =============================================================================
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: autopilot-cd
+  # Application resources must live in the namespace where ArgoCD is installed
+  namespace: argocd
+spec:
+  project: default
+
+  # Where the desired state lives (Git)
+  source:
+    # Replace with your GitHub repository URL
+    repoURL: https://github.com/YOUR_GITHUB_USERNAME/autopilot-cd.git
+    targetRevision: main   # branch to track
+    path: k8s              # folder with the Kubernetes manifests
+
+  # Where to deploy it (the same cluster ArgoCD runs in)
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: autopilot-cd
+
+  syncPolicy:
+    automated:
+      prune: true      # delete cluster resources that were removed from Git
+      selfHeal: true   # revert manual changes made directly in the cluster (drift)
+    syncOptions:
+      - CreateNamespace=true   # create the autopilot-cd namespace if it does not exist
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

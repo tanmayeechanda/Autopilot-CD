@@ -1,0 +1,30 @@
+# Files excluded from the Docker build context.
+# Smaller context = faster builds, and no secrets or junk end up in the image.
+
+# Dependencies are installed fresh inside the image
+node_modules
+**/node_modules
+
+# Version control
+.git
+.gitignore
+
+# Test output and test files (not needed at runtime)
+coverage
+**/coverage
+app/tests
+
+# CI/CD, infra and monitoring config (not part of the app image)
+.github
+k8s
+argocd
+monitoring
+docker-compose.yml
+Dockerfile
+.dockerignore
+
+# Misc
+*.md
+*.log
+.env
+.vscode

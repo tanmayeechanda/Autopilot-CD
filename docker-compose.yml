@@ -1,0 +1,62 @@
+# =============================================================================
+# Local development stack: app + Prometheus + Grafana
+#
+#   docker compose up --build
+#
+#   App:        http://localhost:3000
+#   Prometheus: http://localhost:9090   (Status -> Targets shows the app scrape)
+#   Grafana:    http://localhost:3001   (admin / admin, dashboard is pre-loaded)
+# =============================================================================
+
+services:
+  # ---- The Node.js app, built from the local Dockerfile ----
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: autopilot-cd:local
+    container_name: autopilot-cd
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+    restart: unless-stopped
+
+  # ---- Prometheus: scrapes /metrics from the app every 15s ----
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      # Mount our scrape config (read-only)
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      - app
+    restart: unless-stopped
+
+  # ---- Grafana: visualizes Prometheus data ----
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: grafana
+    ports:
+      # Host port 3001 because 3000 is taken by the app
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      # Provisioning auto-creates the Prometheus datasource and loads the dashboard
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana-dashboard.json:/var/lib/grafana/dashboards/autopilot-cd.json:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+# Named volumes persist metrics and Grafana settings across restarts
+volumes:
+  prometheus-data:
+  grafana-data:

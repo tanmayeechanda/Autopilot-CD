@@ -1,0 +1,12 @@
+# Grafana datasource provisioning: creates the Prometheus datasource on startup,
+# so no manual clicking is needed. The uid is referenced by grafana-dashboard.json.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy                 # Grafana server makes the requests (not the browser)
+    url: http://prometheus:9090   # docker-compose service name
+    isDefault: true
+    editable: true
