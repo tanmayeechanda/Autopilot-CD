@@ -8,7 +8,9 @@ A Node.js (Express) REST API shipped with a GitOps workflow: **GitHub Actions** 
  git push ──► GitHub Actions ──► Docker Hub
                 │  lint, test        ▲ image :<sha>
                 │  build & push ─────┘
-                └─► commits new tag to k8s/deployment.yaml
+                └─► prints the new tag on the run summary
+                                   │
+              you update k8s/deployment.yaml and push (manual approval)
                                    │
                     ArgoCD watches k8s/ ──► syncs to Minikube (2 replicas)
                                                     │ /metrics
@@ -71,10 +73,25 @@ for i in $(seq 1 200); do curl -s localhost:3000/api/items > /dev/null; done
 3. In the repo, open **Settings → Secrets and variables → Actions** and add:
    - `DOCKERHUB_USERNAME`
    - `DOCKERHUB_TOKEN`
-4. Open **Settings → Actions → General → Workflow permissions** and choose **Read and write permissions**, so the pipeline can commit the new image tag.
-5. Replace the placeholders:
-   - `YOUR_DOCKERHUB_USERNAME` in `k8s/deployment.yaml` (CI also overwrites it on the first run)
+4. Replace the placeholders:
+   - `YOUR_DOCKERHUB_USERNAME` in `k8s/deployment.yaml`
    - `YOUR_GITHUB_USERNAME` in `argocd/application.yaml`
+
+### Releasing a new version (manual deploy step)
+
+The pipeline builds and pushes the image but does not deploy it. You decide when to release:
+
+1. Push code. When the run passes, open it in the **Actions** tab. The **Summary** page shows the new line, for example `image: <user>/autopilot-cd:a1b2c3d`.
+2. Put that line in `k8s/deployment.yaml`, then:
+   ```bash
+   git pull
+   git add k8s/deployment.yaml
+   git commit -m "deploy: autopilot-cd a1b2c3d"
+   git push
+   ```
+3. ArgoCD sees the change and rolls it out. Pushes that only change `k8s/` don't trigger a rebuild.
+
+To roll back, set the tag back to an earlier commit ID and push.
 
 ## 4. Deploy to Minikube with ArgoCD
 
@@ -102,7 +119,7 @@ For the Ingress, add `<minikube ip> autopilot-cd.local` to your hosts file (with
 
 ## Highlights
 
-- **GitOps**: the cluster state lives in Git. CI commits immutable SHA image tags and ArgoCD reconciles the cluster, including drift self-healing.
+- **GitOps with manual approval**: the cluster state lives in Git. CI produces immutable SHA-tagged images, a person promotes a release by committing its tag, and ArgoCD reconciles the cluster, including drift self-healing. Rolling back is a one-line revert.
 - **Zero-downtime rollouts**: `maxUnavailable: 0`, readiness probes, and graceful `SIGTERM` handling.
 - **Security**: non-root user, read-only root filesystem, all Linux capabilities dropped, no privilege escalation.
 - **Observability**: request rate, status codes, p95 latency, memory, and uptime from custom and default prom-client metrics.

@@ -1,9 +1,9 @@
 # =============================================================================
 # Deployment: runs and maintains 2 replicas (pods) of the app.
 #
-# The image tag below is updated automatically by the GitHub Actions workflow
-# (update-manifest job) after each successful build. ArgoCD sees that commit
-# and rolls the new version out to the cluster: that is the GitOps loop.
+# To release a new version, change the image tag below to the one shown on the
+# GitHub Actions run's Summary page, then commit and push. ArgoCD sees that
+# commit and rolls the new version out to the cluster: that is the GitOps loop.
 # =============================================================================
 apiVersion: apps/v1
 kind: Deployment
@@ -48,7 +48,7 @@ spec:
 
       containers:
         - name: autopilot-cd
-          # Replace YOUR_DOCKERHUB_USERNAME (CI will overwrite this line with the commit SHA tag)
+          # Image tag = short commit ID of the build to deploy (see the Actions run Summary)
           image: tanmayee1012/autopilot-cd:73ea29e
           imagePullPolicy: IfNotPresent
 

@@ -4,8 +4,9 @@
 # On every push to main:
 #   1. lint-and-test   -> ESLint + Jest tests (with coverage)
 #   2. build-and-push  -> build Docker image, push to Docker Hub (tags: latest + commit SHA)
-#   3. update-manifest -> write the new image tag into k8s/deployment.yaml and commit it,
-#                         so ArgoCD detects the change and deploys it (GitOps)
+#
+# Deploying is a manual GitOps step: copy the image tag from the run's Summary page
+# into k8s/deployment.yaml, then commit and push. ArgoCD detects the change and deploys it.
 #
 # Pull requests to main only run step 1.
 #
@@ -18,9 +19,12 @@ name: CI/CD Pipeline
 on:
   push:
     branches: [main]
-    # Don't re-trigger the pipeline for docs-only changes
+    # Don't rebuild the image for docs-only or deploy-config-only changes.
+    # Pushing a new tag in k8s/ is picked up by ArgoCD, not by this pipeline.
     paths-ignore:
       - "**.md"
+      - "k8s/**"
+      - "argocd/**"
   pull_request:
     branches: [main]
 
@@ -79,8 +83,6 @@ jobs:
     runs-on: ubuntu-latest
     needs: lint-and-test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    outputs:
-      image_tag: ${{ steps.vars.outputs.sha_short }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -113,40 +115,21 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  # ---------------------------------------------------------------------------
-  # Job 3: GitOps - bump the image tag in the K8s manifest and commit it.
-  # ArgoCD watches k8s/ and syncs the new version into the cluster.
-  # ---------------------------------------------------------------------------
-  update-manifest:
-    name: Update K8s Manifest
-    runs-on: ubuntu-latest
-    needs: build-and-push
-    permissions:
-      contents: write   # allow the workflow's GITHUB_TOKEN to push a commit
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set new image tag in deployment.yaml
+      # Print the new image tag on the run's Summary page so it can be copied into
+      # k8s/deployment.yaml by hand (the manual GitOps step, see the README).
+      - name: Show image tag for manual deploy
         env:
-          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-          TAG: ${{ needs.build-and-push.outputs.image_tag }}
+          TAG: ${{ steps.vars.outputs.sha_short }}
         run: |
-          # Replace the whole image line (also replaces the YOUR_DOCKERHUB_USERNAME placeholder)
-          sed -i "s|image: .*/${IMAGE_NAME}:.*|image: ${DOCKERHUB_USERNAME}/${IMAGE_NAME}:${TAG}|" k8s/deployment.yaml
-          grep "image:" k8s/deployment.yaml
-
-      - name: Commit and push manifest change
-        env:
-          TAG: ${{ needs.build-and-push.outputs.image_tag }}
-        run: |
-          # Credit the commit to the person who pushed (shows their name/avatar on GitHub).
-          # Uses GitHub's private noreply address so no real email is exposed.
-          git config user.name "${{ github.actor }}"
-          git config user.email "${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com"
-          git add k8s/deployment.yaml
-          # Nothing to commit if the tag didn't change (e.g. a re-run)
-          git diff --cached --quiet && echo "No changes" && exit 0
-          # Commits made with GITHUB_TOKEN don't trigger new workflow runs, so no infinite loop.
-          git commit -m "ci: deploy image ${IMAGE_NAME}:${TAG} [skip ci]"
-          git push
+          # Take the image name from the manifest. Secret values like the username are
+          # masked as *** in logs and summaries, so they can't be printed directly.
+          IMAGE=$(grep -oE 'image: [^:]+' k8s/deployment.yaml | cut -d' ' -f2)
+          {
+            echo "## Image pushed"
+            echo ""
+            echo "To deploy it, set this line in \`k8s/deployment.yaml\`, then commit and push:"
+            echo ""
+            echo "\`\`\`yaml"
+            echo "image: ${IMAGE}:${TAG}"
+            echo "\`\`\`"
+          } >> "$GITHUB_STEP_SUMMARY"
