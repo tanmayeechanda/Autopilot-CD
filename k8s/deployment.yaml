@@ -49,7 +49,7 @@ spec:
       containers:
         - name: autopilot-cd
           # Image tag = short commit ID of the build to deploy (see the Actions run Summary)
-          image: tanmayee1012/autopilot-cd:73ea29e
+          image: tanmayee1012/autopilot-cd:38410d2
           imagePullPolicy: IfNotPresent
 
           ports:
