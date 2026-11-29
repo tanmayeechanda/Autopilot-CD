@@ -117,6 +117,18 @@ kubectl port-forward svc/autopilot-cd -n autopilot-cd 3000:3000
 
 For the Ingress, add `<minikube ip> autopilot-cd.local` to your hosts file (with the Docker driver on Windows/macOS, run `minikube tunnel` and use `127.0.0.1`), then open http://autopilot-cd.local.
 
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `minikube start` fails with *"Docker Desktop has only XXXXMB memory"* | Ask for less memory than Docker has, for example `minikube start --memory=3072` |
+| `base64: invalid input` when getting the ArgoCD password in PowerShell | Decode it in PowerShell instead: `[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}")))` |
+| Browser shows *"Your connection is not private"* on https://localhost:8080 | Expected, because ArgoCD uses a self-signed certificate locally. Click **Advanced → Proceed** |
+| CI fails at *Log in to Docker Hub* with *"Username and password required"* | Add `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` as **Repository secrets** (not Variables) |
+| CI fails to push with *"insufficient scopes"* | Create a new Docker Hub token with **Read & Write** access |
+| Docker freezes or image pulls hang | Usually a full disk. Move Docker's disk image to a larger drive (Settings → Resources → Advanced) |
+| Not enough memory for minikube and Grafana together | Run them one at a time: `minikube stop` before `docker compose up`, and `docker compose down` before `minikube start` |
+
 ## Highlights
 
 - **GitOps with manual approval**: the cluster state lives in Git. CI produces immutable SHA-tagged images, a person promotes a release by committing its tag, and ArgoCD reconciles the cluster, including drift self-healing. Rolling back is a one-line revert.
